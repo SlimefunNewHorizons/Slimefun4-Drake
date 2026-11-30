@@ -1,14 +1,19 @@
 package io.github.thebusybiscuit.slimefun4.utils;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 
 import io.github.thebusybiscuit.slimefun4.api.items.SlimefunItem;
+import me.mrCookieSlime.Slimefun.api.BlockStorage;
 
 /** Validates that persisted Slimefun metadata still matches the physical block in the world. */
 public final class BlockStorageIntegrity {
+
+    /** BlockStorage key holding the material a camouflaged block is disguised as. */
+    public static final String CAMOUFLAGE_KEY = "camo_material";
 
     private BlockStorageIntegrity() {}
 
@@ -92,6 +97,15 @@ public final class BlockStorageIntegrity {
         if (isVirtualOrDisplayItem(item)) {
             return true;
         }
-        return matches(block.getType(), item.getItem().getType());
+        return matches(block.getType(), item.getItem().getType())
+            || isCamouflage(block.getType(), BlockStorage.getLocationInfo(block.getLocation(), CAMOUFLAGE_KEY));
+    }
+
+    /**
+     * Addons may disguise a block as another material (e.g. Networks cable camouflage) and store
+     * that material under {@link #CAMOUFLAGE_KEY}. Such a block is the real machine, not a ghost.
+     */
+    public static boolean isCamouflage(@Nonnull Material physical, @Nullable String camouflage) {
+        return physical.name().equals(camouflage);
     }
 }

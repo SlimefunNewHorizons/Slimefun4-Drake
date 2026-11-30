@@ -31,4 +31,11 @@ class TestBlockStorageIntegrity {
         assertFalse(BlockStorageIntegrity.matches(Material.SNOW, Material.HOPPER));
         assertFalse(BlockStorageIntegrity.matches(Material.AIR, Material.DISPENSER));
     }
+
+    @Test
+    void testCamouflagedBlockIsNotGhost() {
+        assertTrue(BlockStorageIntegrity.isCamouflage(Material.QUARTZ_BLOCK, "QUARTZ_BLOCK"));
+        assertFalse(BlockStorageIntegrity.isCamouflage(Material.DIRT, "QUARTZ_BLOCK"));
+        assertFalse(BlockStorageIntegrity.isCamouflage(Material.DIRT, null));
+    }
 }
