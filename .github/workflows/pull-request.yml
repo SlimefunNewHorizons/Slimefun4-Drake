@@ -22,11 +22,11 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    - name: Set up JDK 21
+    - name: Set up JDK 25
       uses: actions/setup-java@v4.0.0
       with:
-        distribution: 'adopt'
-        java-version: '21'
+        distribution: 'temurin'
+        java-version: '25'
         java-package: jdk
         architecture: x64
 
@@ -43,7 +43,7 @@ jobs:
         echo "SHORT_COMMIT_HASH=$SHORT_COMMIT_HASH" >> "$GITHUB_ENV"
         echo "SHORT_COMMIT_HASH=$SHORT_COMMIT_HASH" >> "$GITHUB_OUTPUT"
 
-    - name: Build production JAR for Paper 1.21.11
+    - name: Build production JAR for Paper 26.2
       run: mvn package -DskipTests
 
     - name: Run stable MockBukkit regression suite

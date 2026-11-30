@@ -17,8 +17,8 @@ jobs:
     strategy:
       matrix:
         include:
-          - mcVersion: '1.21.11'
-            javaVersion: '21'
+          - mcVersion: '26.2'
+            javaVersion: '25'
 
     steps:
       - name: Checkout repository
