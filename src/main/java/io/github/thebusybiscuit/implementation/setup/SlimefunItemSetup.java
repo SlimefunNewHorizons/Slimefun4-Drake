@@ -982,7 +982,7 @@ public final class SlimefunItemSetup {
 
         new HazmatArmorPiece(itemGroups.armor, SlimefunItems.SCUBA_HELMET, RecipeType.ARMOR_FORGE,
         new ItemStack[] {new ItemStack(Material.ORANGE_WOOL), SlimefunItems.REINFORCED_CLOTH, new ItemStack(Material.ORANGE_WOOL), SlimefunItems.REINFORCED_CLOTH, new ItemStack(Material.GLASS_PANE), SlimefunItems.REINFORCED_CLOTH, null, null, null},
-        new PotionEffect[] {new PotionEffect(PotionEffectType.WATER_BREATHING, 300, 1), new PotionEffect(PotionEffectType.NIGHT_VISION, 300, 0)})
+        new PotionEffect[] {new PotionEffect(PotionEffectType.WATER_BREATHING, 300, 1), new PotionEffect(PotionEffectType.NIGHT_VISION, 600, 0)})
         .register(plugin);
 
         new HazmatArmorPiece(itemGroups.armor, SlimefunItems.HAZMAT_CHESTPLATE, RecipeType.ARMOR_FORGE,
