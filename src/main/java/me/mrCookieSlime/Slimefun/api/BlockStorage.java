@@ -678,14 +678,16 @@ public class BlockStorage {
 
     @Nonnull
     private static Map<String, String> parseJSON(String json) {
-        Map<String, String> map = new HashMap<>();
+        Map<String, String> map = new ConcurrentHashMap<>();
 
         if (json != null && json.length() > 2) {
             JsonParser parser = new JsonParser();
             JsonObject obj = parser.parse(json).getAsJsonObject();
 
             for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
-                map.put(entry.getKey(), entry.getValue().getAsString());
+                if (entry.getKey() != null && entry.getValue() != null && !entry.getValue().isJsonNull()) {
+                    map.put(entry.getKey(), entry.getValue().getAsString());
+                }
             }
         }
 
@@ -708,7 +710,7 @@ public class BlockStorage {
         }
     }
 
-    private static String serializeBlockInfo(Config cfg) {
+    static String serializeBlockInfo(Config cfg) {
         StringWriter string = new StringWriter();
 
         try (JsonWriter writer = new JsonWriter(string)) {
@@ -716,7 +718,10 @@ public class BlockStorage {
             writer.beginObject();
 
             for (String key : cfg.getKeys()) {
-                writer.name(key).value(cfg.getString(key));
+                String value = cfg.getString(key);
+                if (value != null) {
+                    writer.name(key).value(value);
+                }
             }
 
             writer.endObject();

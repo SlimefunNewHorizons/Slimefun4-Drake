@@ -1,9 +1,9 @@
 package me.mrCookieSlime.Slimefun.api;
 
 import java.io.File;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import javax.annotation.Nonnull;
 
@@ -19,8 +19,8 @@ import me.mrCookieSlime.CSCoreLibPlugin.Configuration.Config;
  * This class is used to speed up parsing of a {@link JsonObject} that is stored at
  * a given {@link Location}.
  * 
- * This simply utilises a {@link HashMap} to cache the data and then provides the same getters
- * as a normal {@link Config}.
+ * This utilises a {@link ConcurrentHashMap} to cache the data safely across async
+ * tickers and storage saves while providing the same getters as a normal {@link Config}.
  * 
  * @author creator3
  * 
@@ -32,12 +32,24 @@ public class BlockInfoConfig extends Config {
     private final Map<String, String> data;
 
     public BlockInfoConfig() {
-        this(new HashMap<>());
+        this(new ConcurrentHashMap<>());
     }
 
     public BlockInfoConfig(Map<String, String> data) {
         super(null, null);
-        this.data = data;
+        if (data == null) {
+            this.data = null;
+        } else if (data instanceof ConcurrentHashMap) {
+            this.data = data;
+        } else {
+            ConcurrentHashMap<String, String> concurrent = new ConcurrentHashMap<>(Math.max(16, data.size()));
+            for (Map.Entry<String, String> entry : data.entrySet()) {
+                if (entry.getKey() != null && entry.getValue() != null) {
+                    concurrent.put(entry.getKey(), entry.getValue());
+                }
+            }
+            this.data = concurrent;
+        }
     }
 
     @Nonnull
@@ -47,6 +59,9 @@ public class BlockInfoConfig extends Config {
 
     @Override
     public void setValue(String path, Object value) {
+        if (path == null) {
+            return;
+        }
         if (value != null && !(value instanceof String)) {
             throw new UnsupportedOperationException("Can't set \"" + path + "\" to \"" + value + "\" (type: " + value.getClass().getSimpleName() + ") because BlockInfoConfig only supports Strings");
         }
@@ -60,7 +75,7 @@ public class BlockInfoConfig extends Config {
 
     @Override
     public boolean contains(String path) {
-        return data.containsKey(path);
+        return path != null && data.containsKey(path);
     }
 
     @Override
@@ -70,7 +85,7 @@ public class BlockInfoConfig extends Config {
 
     @Override
     public String getString(String path) {
-        return data.get(path);
+        return path == null ? null : data.get(path);
     }
 
     @Override
