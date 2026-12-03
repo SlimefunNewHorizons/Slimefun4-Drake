@@ -48,8 +48,30 @@ import me.mrCookieSlime.Slimefun.api.BlockStorage;
  */
 public class ResourceManager {
 
+    static final int RESOURCES_PER_PAGE = 28;
+
     private final int[] backgroundSlots = { 0, 1, 2, 3, 5, 6, 7, 8, 9, 17, 18, 26, 27, 35, 36, 44, 45, 46, 48, 49, 50, 52, 53 };
     private final Config config;
+
+    /**
+     * Calculates the total number of scanner pages needed for the given number of GEO resources.
+     *
+     * @param resourceCount
+     *            The number of registered {@link GEOResource}s
+     *
+     * @return The total page count (at least 1)
+     */
+    static int calculatePages(int resourceCount) {
+        if (resourceCount <= 0) {
+            return 1;
+        }
+        return (resourceCount - 1) / RESOURCES_PER_PAGE + 1;
+    }
+
+    static @Nonnull String sortKey(@Nonnull String displayName) {
+        String stripped = ChatColor.stripColor(displayName);
+        return (stripped != null ? stripped : displayName).toLowerCase(Locale.ROOT);
+    }
 
     /**
      * This will create a new {@link ResourceManager}.
@@ -229,12 +251,20 @@ public class ResourceManager {
 
         menu.addItem(4, new CustomItemStack(HeadTexture.MINECRAFT_CHUNK.getAsItemStack(), ChatColor.YELLOW + Slimefun.getLocalization().getResourceString(p, "tooltips.chunk"), "", "&8\u21E8 &7" + Slimefun.getLocalization().getResourceString(p, "tooltips.world") + ": " + block.getWorld().getName(), "&8\u21E8 &7X: " + x + " Z: " + z), ChestMenuUtils.getEmptyClickHandler());
         List<GEOResource> resources = new ArrayList<>(Slimefun.getRegistry().getGEOResources().values());
-        resources.sort(Comparator.comparing(a -> a.getName(p).toLowerCase(Locale.ROOT)));
+        resources.sort(Comparator.comparing(a -> sortKey(a.getName(p))));
+
+        // Ensure every registered GEO resource is generated for this chunk on the first scan
+        // so GEO Miners can mine resources on later pages without requiring manual page browsing.
+        for (GEOResource resource : resources) {
+            if (!getSupplies(resource, block.getWorld(), x, z).isPresent()) {
+                generate(resource, block.getWorld(), x, block.getY(), z);
+            }
+        }
 
         int index = 10;
-        int pages = (resources.size() - 1) / 36 + 1;
+        int pages = calculatePages(resources.size());
 
-        for (int i = page * 28; i < resources.size() && i < (page + 1) * 28; i++) {
+        for (int i = page * RESOURCES_PER_PAGE; i < resources.size() && i < (page + 1) * RESOURCES_PER_PAGE; i++) {
             GEOResource resource = resources.get(i);
             OptionalInt optional = getSupplies(resource, block.getWorld(), x, z);
             int supplies = optional.orElseGet(() -> generate(resource, block.getWorld(), x, block.getY(), z));
