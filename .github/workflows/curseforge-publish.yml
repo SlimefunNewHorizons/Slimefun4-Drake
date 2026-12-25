@@ -1,0 +1,87 @@
+# Uploads the jar of a GitHub release to CurseForge, where it goes straight to review.
+#
+# When: after "Publicar" has published a new release, or by hand for any release.
+# The page of the project (name, logo, description) can only be edited on https://authors.curseforge.com.
+# It never runs on pull requests: a fork could change this file and read the token.
+# To try it: Actions > this workflow > Run workflow, with dry_run on.
+name: Publish to CurseForge
+
+on:
+  workflow_run:
+    workflows: ['Publicar']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to upload (empty = the newest one)
+        type: string
+      dry_run:
+        description: Check everything, upload nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash # stops when any part of a pipe fails
+
+jobs:
+  publish:
+    if: github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_ID: 1521260
+      GAME_VERSIONS: '1.21.11'
+      REQUIRES: '' # slug of the CurseForge project this one needs
+    steps:
+      - name: Get the jar of the release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          RUN_COMMIT: ${{ github.event.workflow_run.head_sha }}
+          RUN_START: ${{ github.event.workflow_run.run_started_at }}
+        run: |
+          gh api "repos/$GH_REPO/releases${TAG:+/tags/$TAG}" | jq '[.] | flatten | max_by(.published_at)' > release.json
+          tag=$(jq -r .tag_name release.json)
+          # The release workflow also ends without a new release. Only one made by that very run counts:
+          # CurseForge would keep a second copy of a file that is already there.
+          if [ -n "$RUN_COMMIT" ] && { [[ "$(jq -r .published_at release.json)" < "$RUN_START" ]] ||
+               [ "$(gh api "repos/$GH_REPO/commits/$tag" --jq .sha)" != "$RUN_COMMIT" ]; }; then
+            echo "No new release after $tag: nothing to upload." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh release download "$tag" --pattern '*.jar' --dir dist
+          rm -f dist/paper-api-*.jar
+          if [ "$(ls dist | wc -l)" != 1 ]; then
+            echo "::error::Expected one jar, found: $(ls -m dist)"
+            exit 1
+          fi
+          echo "jar=$(ls dist/*.jar)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload it to CurseForge
+        if: steps.release.outputs.jar != ''
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN_CHAGUI_EXCLUSIVE }}
+          JAR: ${{ steps.release.outputs.jar }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+        run: |
+          api() { curl -sS --fail-with-body --max-time 300 -H "X-Api-Token: $CURSEFORGE_TOKEN" "https://minecraft.curseforge.com/api/$1" "${@:2}"; }
+          # Type 1 holds the Minecraft versions of Bukkit plugins.
+          api game/versions | jq '($ENV.GAME_VERSIONS | split(" ")) as $wanted
+            | map(select(.gameVersionTypeID == 1 and IN(.name; $wanted[])))
+            | if length == ($wanted | length) then map(.id) else error("CurseForge only knows \(map(.name))") end' > ids.json
+          jq --slurpfile ids ids.json '{
+              changelog: "[What changed in this version](\(.html_url))",
+              changelogType: "markdown",
+              displayName: (($ENV.JAR | ltrimstr("dist/")) + (if .prerelease then " (\(.tag_name))" else "" end)),
+              gameVersions: $ids[0],
+              releaseType: (if .prerelease then "beta" else "release" end)
+            } + (if $ENV.REQUIRES == "" then {} else {relations: {projects: [{slug: $ENV.REQUIRES, type: "requiredDependency"}]}} end)' release.json > metadata.json
+          { echo "$JAR to project $PROJECT_ID, dry run: $DRY_RUN"; echo '```json'; cat metadata.json; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$DRY_RUN" = true ]; then exit 0; fi
+          api "projects/$PROJECT_ID/upload-file" -F 'metadata=<metadata.json' -F "file=@$JAR" | tee -a "$GITHUB_STEP_SUMMARY"
